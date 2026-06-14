@@ -73,8 +73,8 @@ NEW_TUI_IDLE_PATTERN_LOG = r"[Aa]sk a question,? or describe a task"
 # Require 20+ chars to avoid matching short markdown separators in agent output.
 TUI_SEPARATOR_PATTERN = r"^[─]{20,}$"
 
-# TUI Credits line: "▸ Credits: N.NN • Time: Ns" marks response completion
-TUI_CREDITS_PATTERN = r"▸\s*Credits:\s*[\d.]+"
+# TUI Credits/Time line: "▸ Credits: N.NN • Time: Ns" or "▸ Time: Ns" marks response completion
+TUI_CREDITS_PATTERN = r"▸\s*(?:Credits|Time):\s*[\d.]+[s]?"
 
 # TUI processing indicator: ghost text shown while agent is working
 TUI_PROCESSING_PATTERN = r"Kiro is working"
@@ -474,6 +474,14 @@ class KiroCliProvider(BaseProvider):
                             )
                             return TerminalStatus.COMPLETED
                         break
+
+        # Check 7: Legacy UI fallback — if input was sent and an idle prompt is
+        # visible, the agent has completed its response. This handles the case
+        # where the green arrow was evicted from the 8KB rolling buffer by
+        # spinner output (e.g. "Thinking..." repeated for 26KB+).
+        if self._input_received and has_idle_prompt:
+            logger.debug("get_status: returning COMPLETED (legacy idle after input)")
+            return TerminalStatus.COMPLETED
 
         # Default: Agent is IDLE, waiting for user input
         return TerminalStatus.IDLE

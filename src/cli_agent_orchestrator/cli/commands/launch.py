@@ -331,20 +331,22 @@ def launch(
                 timeout=MCP_REQUEST_TIMEOUT,
             )
             response.raise_for_status()
-            time.sleep(3)
             if is_async:
                 click.echo(f"Message sent to {terminal['name']}. Running in background.")
                 return
             poll_until_done(terminal["id"], timeout=300)
-            output_resp = requests.get(
-                f"{API_BASE_URL}/terminals/{terminal['id']}/output",
-                params={"mode": "last"},
-                timeout=MCP_REQUEST_TIMEOUT,
-            )
-            output_resp.raise_for_status()
-            output = output_resp.json().get("output", "")
-            if output:
-                click.echo(output)
+            try:
+                output_resp = requests.get(
+                    f"{API_BASE_URL}/terminals/{terminal['id']}/output",
+                    params={"mode": "last"},
+                    timeout=MCP_REQUEST_TIMEOUT,
+                )
+                output_resp.raise_for_status()
+                output = output_resp.json().get("output", "")
+                if output:
+                    click.echo(output)
+            except requests.exceptions.RequestException:
+                click.echo("(Task completed but output could not be retrieved)")
 
     except requests.exceptions.RequestException as e:
         raise click.ClickException(f"Failed to connect to cao-server: {str(e)}")

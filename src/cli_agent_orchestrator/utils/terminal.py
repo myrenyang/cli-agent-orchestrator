@@ -191,11 +191,41 @@ async def wait_until_status(
 def poll_until_done(terminal_id: str, timeout: float, polling_interval: float = 1.0) -> None:
     """Poll terminal status until completed/error or timeout.
 
+    If status is already COMPLETED at start, wait up to 5s for it to change
+    (confirming new input was picked up), then wait for COMPLETED again.
+    If status is not COMPLETED at start, just wait for COMPLETED.
+
     Raises click.ClickException on error, timeout, or request failure.
     """
     import click
 
     start = time.time()
+
+    def _get_status():
+        resp = requests.get(f"{API_BASE_URL}/terminals/{terminal_id}")
+        resp.raise_for_status()
+        return resp.json().get("status")
+
+    try:
+        initial = _get_status()
+    except requests.exceptions.RequestException as e:
+        raise click.ClickException(f"Failed to poll terminal status: {e}")
+
+    # If already COMPLETED, wait for it to leave (up to 5s)
+    if initial == TerminalStatus.COMPLETED.value:
+        while time.time() - start < 5:
+            time.sleep(polling_interval)
+            try:
+                s = _get_status()
+            except requests.exceptions.RequestException as e:
+                raise click.ClickException(f"Failed to poll terminal status: {e}")
+            if s != TerminalStatus.COMPLETED.value:
+                break
+        else:
+            # Never left COMPLETED — task was instant
+            return
+
+    # Now wait for COMPLETED
     while True:
         elapsed = time.time() - start
         if elapsed > timeout:
@@ -203,9 +233,7 @@ def poll_until_done(terminal_id: str, timeout: float, polling_interval: float = 
                 f"Timed out after {int(elapsed)}s waiting for terminal {terminal_id}"
             )
         try:
-            resp = requests.get(f"{API_BASE_URL}/terminals/{terminal_id}")
-            resp.raise_for_status()
-            status = resp.json().get("status")
+            status = _get_status()
             if status == TerminalStatus.COMPLETED.value:
                 return
             if status == TerminalStatus.ERROR.value:

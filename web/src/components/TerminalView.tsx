@@ -130,7 +130,7 @@ export function TerminalView({ terminalId, provider, agentProfile, onClose }: Te
           {agentProfile && <span className="text-xs text-emerald-400 bg-emerald-900/30 px-2 py-0.5 rounded">{agentProfile}</span>}
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-[10px] text-gray-600">Click X to close</span>
+          <span className="text-[10px] text-gray-600">Scroll: Ctrl+B [ then ↑↓ PgUp/PgDn, q to exit</span>
           <button
             onClick={onClose}
             className="p-1 text-gray-500 hover:text-white transition-colors rounded"

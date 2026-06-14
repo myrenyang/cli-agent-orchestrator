@@ -236,7 +236,6 @@ def send(session_name, message, terminal_id, is_async, timeout):
         click.echo(f"Message sent to terminal {target_id}")
         return
 
-    time.sleep(3)
     effective_timeout = timeout if timeout is not None else _DEFAULT_SEND_TIMEOUT
     interrupted = False
     try:
